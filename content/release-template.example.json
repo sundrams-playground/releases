@@ -1,0 +1,30 @@
+{
+  "slug": "replace-with-a-unique-release-slug",
+  "device": "m30s",
+  "title": "Your ROM name",
+  "date": null,
+  "status": "stable",
+  "draft": true,
+  "example": false,
+  "android": null,
+  "version": "1.0",
+  "summary": "A short description of this build.",
+  "changelog": [
+    "Describe what changed."
+  ],
+  "notes": [
+    "Add any device-specific requirements."
+  ],
+  "downloads": [
+    {
+      "label": "ROM",
+      "filename": "your-rom.zip",
+      "size": "",
+      "url": null,
+      "md5": null,
+      "sha256": null
+    }
+  ],
+  "installation": [],
+  "knownIssues": []
+}

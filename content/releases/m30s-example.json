@@ -1,0 +1,33 @@
+{
+  "slug": "m30s-example",
+  "device": "m30s",
+  "title": "Example release",
+  "date": null,
+  "status": "example",
+  "example": true,
+  "android": null,
+  "summary": "A preview of a release page. No ROM files have been published yet.",
+  "changelog": [
+    "Your release changelog will appear here."
+  ],
+  "notes": [
+    "This is a sample release, not an available build."
+  ],
+  "downloads": [
+    {
+      "label": "ROM",
+      "filename": "your-rom-m30s.zip",
+      "url": null,
+      "md5": null,
+      "sha256": null
+    },
+    {
+      "label": "Recovery",
+      "filename": "recovery-m30s.img",
+      "url": null,
+      "md5": null
+    }
+  ],
+  "installation": [],
+  "knownIssues": []
+}

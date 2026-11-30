@@ -1,0 +1,14 @@
+[
+  {
+    "id": "m30s",
+    "name": "Galaxy M30s",
+    "manufacturer": "Samsung",
+    "codename": "m30s"
+  },
+  {
+    "id": "redmi-note-6-pro",
+    "name": "Redmi Note 6 Pro",
+    "manufacturer": "Xiaomi",
+    "codename": "tulip"
+  }
+]
