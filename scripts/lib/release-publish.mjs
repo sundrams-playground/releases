@@ -158,6 +158,51 @@ function checkedAsset(asset, upload) {
   return true;
 }
 
+function managedDownload(url, state) {
+  let parsed;
+  try { parsed = new URL(url); } catch { return null; }
+  const prefix = `/${state.config.repository}/releases/download/`;
+  if (parsed.origin !== 'https://github.com' || !parsed.pathname.toLowerCase().startsWith(prefix.toLowerCase())) return null;
+  const remainder = parsed.pathname.slice(prefix.length);
+  const separator = remainder.lastIndexOf('/');
+  if (separator < 1) return null;
+  try {
+    const tag = decodeURIComponent(remainder.slice(0, separator));
+    if (tag !== state.tag && !/^untagged-[a-f\d]+$/i.test(tag)) return null;
+    return { parsed, prefix: parsed.pathname.slice(0, prefix.length), encodedFilename: remainder.slice(separator + 1),
+      filename: decodeURIComponent(remainder.slice(separator + 1)) };
+  } catch { return null; }
+}
+
+function plannedAssetUrl(asset, state, isDraft) {
+  // Draft assets use temporary /download/untagged-... URLs. They stop working
+  // when the release is published, so commit the final tag route instead.
+  const managed = managedDownload(asset.url, state);
+  if (!managed || managed.filename !== asset.name) throw new Error(`GitHub returned an unexpected download URL for ${asset.name}.`);
+  return isDraft
+    ? `https://github.com${managed.prefix}${encodeURIComponent(state.tag)}/${managed.encodedFilename}`
+    : asset.url;
+}
+
+function reconcileManagedDownloads(state, github) {
+  for (const file of state.release.downloads) {
+    if (!managedDownload(file.url, state)) continue; // Keep independent external links untouched.
+    const asset = github.assets.find(item => item.name === file.filename);
+    if (!asset) throw new Error(`Managed GitHub asset ${file.filename} was not found in release ${state.tag}.`);
+    const url = plannedAssetUrl(asset, state, github.isDraft);
+    if (state.commit && file.url !== url) throw new Error('The saved commit contains outdated GitHub download URLs. Repair the release with a new edit instead of resuming this old workflow.');
+    file.url = url;
+  }
+}
+
+function verifyPublishedLinks(state, github) {
+  for (const file of state.release.downloads) {
+    if (!managedDownload(file.url, state)) continue;
+    const asset = github.assets.find(item => item.name === file.filename);
+    if (!asset || asset.url !== file.url) throw new Error(`Published GitHub download URL for ${file.filename} does not match the committed JSON. Verify the asset and repair the release before sharing it.`);
+  }
+}
+
 function savedResult(state) {
   return { release: state.release, filename: state.filename, commit: state.commit, releaseUrl: state.releaseUrl };
 }
@@ -198,6 +243,7 @@ async function continueRelease(root, state, dependencies) {
       state.createdDraft = true; state.phase = 'draft-created'; await save();
     }
     if (state.phase === 'pushed' && !github.isDraft && github.body === notesForState(state)) {
+      verifyPublishedLinks(state, github);
       state.releaseUrl = github.url; state.phase = 'complete'; delete state.lastError; await save();
       return savedResult(state);
     }
@@ -241,11 +287,13 @@ async function continueRelease(root, state, dependencies) {
       if (state.release.downloads.some((file, index) => index !== upload.downloadIndex && file.filename === asset.name)) {
         throw new Error(`GitHub renamed ${upload.filename} to ${asset.name}, which conflicts with another download entry. Rename the local asset before creating a release.`);
       }
-      state.uploaded[upload.filename] = { sha256: upload.sha256, md5: upload.md5, url: asset.url, serverName: asset.name, sizeBytes: upload.sizeBytes };
+      const downloadUrl = plannedAssetUrl(asset, state, github.isDraft);
+      state.uploaded[upload.filename] = { sha256: upload.sha256, md5: upload.md5, url: downloadUrl, serverName: asset.name, sizeBytes: upload.sizeBytes };
       const file = state.release.downloads[upload.downloadIndex];
-      file.filename = asset.name; file.url = asset.url; file.md5 = upload.md5; file.sha256 = upload.sha256; file.size = upload.size;
+      file.filename = asset.name; file.url = downloadUrl; file.md5 = upload.md5; file.sha256 = upload.sha256; file.size = upload.size;
       state.phase = 'uploads'; await save();
     }
+    reconcileManagedDownloads(state, github);
     const content = loadContent(root);
     validateRelease(state.release, content.devices, state.filename);
     if (!state.commit) {
@@ -283,6 +331,7 @@ async function continueRelease(root, state, dependencies) {
       ...(state.createdDraft ? ['--target', state.commit] : [])], { input: notesForState(state) });
     github = await fetchRelease(call, state);
     if (github.isDraft) throw new Error('The release is still a GitHub draft. Retry resume to publish it.');
+    verifyPublishedLinks(state, github);
     state.releaseUrl = github.url; state.phase = 'complete'; delete state.lastError; await save();
     log(`Published ${state.releaseUrl}`);
     return savedResult(state);

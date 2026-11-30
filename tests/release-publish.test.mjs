@@ -78,7 +78,7 @@ async function fixture(t) {
       if (action === 'view') return state.github ? ok(JSON.stringify(state.github)) : failure('release not found');
       if (action === 'create') {
         state.createCount++;
-        state.github = { assets: [], url: 'https://github.com/sundram/roms/releases/tag/m30s-build', tagName: 'm30s-build', isDraft: true, isImmutable: false, body: options.input };
+        state.github = { assets: [], url: `https://github.com/sundram/roms/releases/tag/${encodeURIComponent(args[2])}`, tagName: args[2], isDraft: true, isImmutable: false, body: options.input };
         if (state.failAfterCreate) { state.failAfterCreate = false; return failure('timeout after create'); }
         return ok();
       }
@@ -89,7 +89,7 @@ async function fixture(t) {
         state.uploadCount++;
         const serverName = state.normalizeFilename ? 'a.ROM.with.spaces.zip' : upload.filename;
         state.github.assets.push({ name: serverName, size: current.sizeBytes, state: 'uploaded',
-          url: `https://github.com/sundram/roms/releases/download/m30s-build/${encodeURIComponent(serverName)}`, digest: `sha256:${current.sha256}` });
+          url: `https://github.com/sundram/roms/releases/download/${state.github.isDraft ? 'untagged-1e7fa592aa73feec971f' : encodeURIComponent(state.github.tagName)}/${encodeURIComponent(serverName)}`, digest: `sha256:${current.sha256}` });
         if (state.concurrentCommit) state.head = 'c'.repeat(40);
         if (state.failAfterUpload) { state.failAfterUpload = false; return failure('timeout after upload'); }
         return ok();
@@ -97,6 +97,7 @@ async function fixture(t) {
       if (action === 'edit') {
         assert.equal(state.remoteHead, state.head, 'commit is pushed before publication');
         state.github.isDraft = false; state.github.body = options.input;
+        for (const asset of state.github.assets) asset.url = asset.url.replace(/\/download\/untagged-[a-f\d]+\//, `/download/${encodeURIComponent(state.github.tagName)}/`);
         if (state.failAfterPublish) { state.github.isImmutable = true; state.failAfterPublish = false; return failure('timeout after publish'); }
         return ok();
       }
@@ -235,6 +236,54 @@ test('tag lookup network failures are not mistaken for an unused tag', async t =
   const f = await fixture(t); f.state.tagLookupFailure = true;
   await assert.rejects(publishRelease(f.input, {run:f.run}), /Unable to check the remote release tag/);
   assert.equal(f.state.createCount, 0);
+});
+
+test('committed JSON, journal and release notes use final tagged URLs before draft publication', async t => {
+  const f = await fixture(t);
+  f.input.release.github = {repository:f.config.repository,tag:'devices/m30s-v1'};
+  await publishRelease(f.input, {run:f.run});
+  const committed = JSON.parse(f.state.committed);
+  const finalUrl = `https://github.com/sundram/roms/releases/download/devices%2Fm30s-v1/${encodeURIComponent(f.upload.filename)}`;
+  assert.equal(committed.downloads[0].url, finalUrl);
+  const journal = JSON.parse(await readFile(path.join(f.root, '.release-state/m30s-build.json'), 'utf8'));
+  assert.equal(journal.uploaded[f.upload.filename].url, finalUrl);
+  assert.ok(f.state.github.body.includes(finalUrl));
+  assert.ok(!f.state.committed.includes('/untagged-'));
+  assert.ok(!f.state.github.body.includes('/untagged-'));
+  assert.equal(f.state.github.assets[0].url, finalUrl);
+});
+
+test('metadata-only editing repairs old temporary URLs while preserving independent links', async t => {
+  const f = await fixture(t);
+  const finalUrl = `https://github.com/sundram/roms/releases/download/m30s-build/${encodeURIComponent(f.upload.filename)}`;
+  const previous = {...f.release,github:{repository:f.config.repository,tag:f.release.slug},downloads:[
+    {...f.release.downloads[0],url:`https://github.com/sundram/roms/releases/download/untagged-1e7fa592aa73feec971f/${encodeURIComponent(f.upload.filename)}`},
+    {label:'External recovery',filename:'external.img',url:'https://github.com/sundram/roms/releases/download/another-release/external.img'},
+    {label:'Mirror',filename:'mirror.zip',url:'https://downloads.example.org/mirror.zip'},
+  ]};
+  f.state.committed = `${JSON.stringify(previous, null, 2)}\n`; await writeFile(f.absolute, f.state.committed);
+  f.state.github = {tagName:f.release.slug,url:'https://github.com/sundram/roms/releases/tag/m30s-build',isDraft:false,isImmutable:false,body:'Old notes',
+    assets:[{name:f.upload.filename,size:f.upload.sizeBytes,state:'uploaded',url:finalUrl,digest:`sha256:${f.upload.sha256}`} ]};
+  await publishRelease({...f.input,release:previous,mode:'edit',uploads:[]},{run:f.run});
+  const repaired = JSON.parse(f.state.committed);
+  assert.equal(repaired.downloads[0].url, finalUrl);
+  assert.equal(repaired.downloads[1].url, previous.downloads[1].url);
+  assert.equal(repaired.downloads[2].url, previous.downloads[2].url);
+  assert.equal(f.state.uploadCount, 0);
+  assert.ok(f.state.github.body.includes(finalUrl));
+  assert.ok(!f.state.github.body.includes('/untagged-'));
+});
+
+test('publication is not marked complete if GitHub final asset URLs differ from committed links', async t => {
+  const f = await fixture(t);
+  const run = async (program,args,options) => {
+    const result = await f.run(program,args,options);
+    if (program==='gh' && args[1]==='edit') f.state.github.assets[0].url = 'https://github.com/sundram/roms/releases/download/wrong-tag/file.zip';
+    return result;
+  };
+  await assert.rejects(publishRelease(f.input,{run}), /does not match the committed JSON/);
+  const journal = JSON.parse(await readFile(path.join(f.root,'.release-state/m30s-build.json'),'utf8'));
+  assert.equal(journal.phase,'pushed');
 });
 
 test('normalizes GitHub HTTPS and SSH remote URLs, rejecting other hosts or credentials', () => {
