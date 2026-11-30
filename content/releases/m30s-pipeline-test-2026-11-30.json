@@ -24,7 +24,7 @@
       "label": "Test archive (not a ROM)",
       "filename": "test-archive-NOT-A-ROM.zip",
       "size": "216 B",
-      "url": "https://github.com/sundrams-playground/releases/releases/download/untagged-1e7fa592aa73feec971f/test-archive-NOT-A-ROM.zip",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/m30s-pipeline-test-2026-11-30/test-archive-NOT-A-ROM.zip",
       "md5": "fa5c67cb4ecff99fef76566e1a68cb79",
       "sha256": "8d55762f6428b6e661160457996a1ac1efd3d5f297833b0c6dc1b84907e0a103"
     },
@@ -32,7 +32,7 @@
       "label": "Test metadata (not firmware)",
       "filename": "test-metadata-NOT-FIRMWARE.txt",
       "size": "97 B",
-      "url": "https://github.com/sundrams-playground/releases/releases/download/untagged-1e7fa592aa73feec971f/test-metadata-NOT-FIRMWARE.txt",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/m30s-pipeline-test-2026-11-30/test-metadata-NOT-FIRMWARE.txt",
       "md5": "18ec374cf9977f8f7955d3be89de246c",
       "sha256": "da3ee0e00997b2a9d942d076422f29e47882dae7da5351c66779b985c8dc62fe"
     }
