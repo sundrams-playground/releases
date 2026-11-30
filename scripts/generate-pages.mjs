@@ -2,8 +2,10 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadContent } from './lib/content.mjs';
+import { normalizeBase, sitePath } from '../shared/site-paths.mjs';
 
 const root = process.cwd();
+const base = normalizeBase(process.env.SITE_BASE_PATH);
 const output = path.resolve(root, 'dist');
 const { devices, releases, site } = await loadContent(root);
 const { render } = await import(pathToFileURL(path.resolve(root, 'work/ssr/render.mjs')).href);
@@ -53,7 +55,7 @@ for (const page of pages) {
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${escape(page.title)}</title>`)
     .replace(/<meta\b[^>]*\bname=["']description["'][^>]*>/i,
       `<meta name="description" content="${escape(page.description)}" />`)
-    .replace(rootElement, (_, opening, closing) => `${opening}${render(page.route)}${closing}`);
+    .replace(rootElement, (_, opening, closing) => `${opening}${render(sitePath(page.route, base))}${closing}`);
   const metadata = [
     `<meta property="og:type" content="website" />`,
     `<meta property="og:title" content="${escape(page.title)}" />`,

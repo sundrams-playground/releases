@@ -1,5 +1,7 @@
 # ROMs by Sundram
 
+Website: https://sundrams-playground.github.io/releases/
+
 A minimal, static archive for your custom ROM releases. Built with React, Vite and Astryx. Each release is a JSON file; the build creates its download page automatically.
 
 ## Run locally
@@ -89,7 +91,7 @@ Editing keeps the published device, slug and tag stable. Keep or replace text, a
 
 Interrupted publications keep a journal in ignored `.release-state/`. The error explains how to resume. Keep this folder until the release completes. Resuming continues the recorded tag and phases, including failed pushes, rather than creating a duplicate release. Do not change pending upload files; if the wizard reports a changed file or conflicting existing asset, resolve that issue before resuming. Later edits can reuse a completed journal. The `add-device` action saves a new device and can commit/push it for you.
 
-Pushing the website JSON triggers automatic site publication **only if your GitHub repository is connected to a host with automatic builds**. The script does not deploy the current private Codex Site itself; the hosting setup described below still applies.
+Pushing the website JSON to `main` automatically builds and deploys this repository to GitHub Pages. The wizard prints the final website page URL; allow the Pages workflow to finish before sharing a newly added page.
 
 ## Add a release manually
 
@@ -168,8 +170,20 @@ Edit `content/site.json` to update the author name and social links:
 
 ## Publish
 
-Source repository: https://github.com/sundrams-playground/releases. GitHub Releases host the downloadable files; connect this repository to a static website host to deploy `dist/` automatically.
+GitHub Pages is configured through `.github/workflows/deploy-pages.yml`. Every push to `main` runs the tests, generates the static pages, checks internal links, and deploys `dist/`. You can also trigger the workflow manually in GitHub Actions.
 
-For another static host, deploy the contents of `dist/`. The site uses root-relative paths, so host it at the domain root. Every supported device and release URL has its own `index.html`; configure the host to serve directory index files and use `404.html` for unknown paths.
+The workflow sets `SITE_BASE_PATH=/releases/`. To test that same layout locally in Bash:
 
-You can put the source in your own GitHub repository and connect it to a static host for automatic deployments on each commit. Use `npm ci` to install, `npm run build` as the build command and `dist` as the publish directory. That GitHub connection is not configured by this repository. Until a host is connected, a commit alone does not publish a new release.
+```bash
+SITE_BASE_PATH=/releases/ npm run build
+SITE_BASE_PATH=/releases/ node scripts/check-pages.mjs
+SITE_BASE_PATH=/releases/ npm run preview
+```
+
+Open the preview's `/releases/` URL. Root hosting and a custom domain use `SITE_BASE_PATH=/` instead. Update `content/site.json`'s `url` and the workflow's base path if the hosting address changes.
+
+Source repository: https://github.com/sundrams-playground/releases. GitHub Releases host the downloadable files; GitHub Pages hosts the website.
+
+For another static host, deploy the contents of `dist/` with the appropriate `SITE_BASE_PATH`. Every supported device and release URL has its own `index.html`; configure the host to serve directory index files and use `404.html` for unknown paths.
+
+To use another static host, connect this repository with `npm ci` as the install command, `npm run build` as the build command, and `dist` as the publish directory. GitHub Pages automatic deployment is already configured for this repository.

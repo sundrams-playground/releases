@@ -59,6 +59,7 @@ export function validateDevices(devices, source = 'content/devices.json') {
 export function validateSite(site, source = 'content/site.json') {
   object(site, source, 'site');
   string(site.author, source, 'author');
+  if (site.url !== undefined) validateUrl(site.url, source, 'url');
   ['telegram', 'github'].forEach(key => validateUrl(site[key], source, key));
   return site;
 }

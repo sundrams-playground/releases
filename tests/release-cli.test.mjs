@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, cp, writeFile, readFile, readdir, rm } from 'node:fs/pr
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { parseArgs, guessLabel, githubRepoFromRemote, resolveFolder } from '../scripts/release.mjs';
+import { parseArgs, guessLabel, githubRepoFromRemote, resolveFolder, releasePageLink } from '../scripts/release.mjs';
 
 test('CLI parses explicit actions and does not treat unknown flags as values', () => {
   assert.equal(parseArgs(['new', '--dry-run', '--files-dir', 'folder with spaces']).filesDir, 'folder with spaces');
@@ -29,6 +29,12 @@ test('folder prompts support Git Bash drive paths and quoted Windows paths', () 
   assert.equal(resolveFolder('"C:\\ROM builds"',options),'C:\\ROM builds');
   assert.equal(resolveFolder('~/builds',options),'C:\\Users\\Sundram\\builds');
   assert.equal(resolveFolder('"../builds"',{platform:'linux',cwd:'/repo/site',home:'/home/test'}),'/repo/builds');
+});
+
+test('wizard prints the deployed project page URL and retains local-only fallback', () => {
+  assert.equal(releasePageLink({url:'https://sundrams-playground.github.io/releases/'},'m30s-test'), 'https://sundrams-playground.github.io/releases/releases/m30s-test/');
+  assert.equal(releasePageLink({url:'https://example.com'},'m30s-test'), 'https://example.com/releases/m30s-test/');
+  assert.equal(releasePageLink({},'m30s-test'), '/releases/m30s-test/');
 });
 
 async function fixture(t) {

@@ -13,7 +13,7 @@ import { Theme } from '@astryxdesign/core/theme';
 import { useClipboard } from '@astryxdesign/core/hooks';
 import { Moon, Sun } from 'lucide-react';
 import { themes, defaultThemeSlug } from './astryx-themes';
-import { devices, releases, site, deviceReleases, devicePath, releasePath, formatDate } from './content';
+import { devices, releases, site, deviceReleases, devicePath, releasePath, formatDate, homePath, routePath } from './content';
 import type { Device, Release, ReleaseDownload } from './content-types';
 
 function Caption({ children }: { children: ReactNode }) {
@@ -164,7 +164,7 @@ export default function ArchiveApp({ path }: { path: string }) {
     try { localStorage.setItem('sundram-mode', previous ? 'light' : 'dark'); } catch { /* Optional preference. */ }
     return !previous;
   });
-  const normalized = path.replace(/\/+$/, '') || '/';
+  const normalized = routePath(path).replace(/\/+$/, '') || '/';
   const release = releases.find(item => normalized === `/releases/${item.slug}`);
   const device = devices.find(item => normalized === `/devices/${item.id}` || item.id === release?.device);
   const isHome = normalized === '/';
@@ -172,14 +172,14 @@ export default function ArchiveApp({ path }: { path: string }) {
   if (release && device) content = <ReleaseView release={release} device={device} />;
   else if (device) content = <DeviceView device={device} />;
   else if (isHome) content = <Home />;
-  else content = <Stack gap={4}><Heading level={1}>Page not found</Heading><Text color="secondary">This release or device couldn’t be found.</Text><Link href="/" color="primary" hasUnderline>Browse releases</Link></Stack>;
+  else content = <Stack gap={4}><Heading level={1}>Page not found</Heading><Text color="secondary">This release or device couldn’t be found.</Text><Link href={homePath} color="primary" hasUnderline>Browse releases</Link></Stack>;
 
   return <Theme theme={themes[defaultThemeSlug]} mode={dark ? 'dark' : 'light'}>
     <AppShell variant="surface" height="auto" contentPadding={6}>
       <Stack maxWidth={760} width="100%" minHeight="calc(100dvh - 3rem)" gap={10}
         style={{ marginInline: 'auto' }}>
         <Stack as="nav" aria-label="Archive navigation" direction="horizontal" gap={4} paddingBlock={4} vAlign="center" wrap="wrap">
-          <Link href="/" color={isHome ? 'primary' : 'secondary'} hasUnderline={isHome}>All devices</Link>
+          <Link href={homePath} color={isHome ? 'primary' : 'secondary'} hasUnderline={isHome}>All devices</Link>
           {isHome ? devices.map(item => <Link key={item.id} href={devicePath(item.id)} color="secondary">{item.name}</Link>) :
             device && <><Caption>/</Caption><Link href={devicePath(device.id)} color={release ? 'secondary' : 'primary'} hasUnderline={!release}>{device.name}</Link>{release && <><Caption>/</Caption><Caption>Release</Caption></>}</>}
         </Stack>

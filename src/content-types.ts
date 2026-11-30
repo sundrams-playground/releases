@@ -9,6 +9,7 @@ export interface Device {
 
 export interface SiteConfig {
   author: string;
+  url?: string;
   telegram: string;
   github: string;
 }

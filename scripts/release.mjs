@@ -65,6 +65,14 @@ export function githubRepoFromRemote(remote) {
   return remote.trim().match(/^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i)?.[1] ?? '';
 }
 
+export function releasePageLink(site, slug) {
+  if (!site.url) return `/releases/${slug}/`;
+  const base = new URL(site.url);
+  if (!base.pathname.endsWith('/')) base.pathname += '/';
+  base.search = ''; base.hash = '';
+  return new URL(`releases/${encodeURIComponent(slug)}/`, base).href;
+}
+
 class Cancelled extends Error {}
 function createPrompts() {
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: !!process.stdin.isTTY });
@@ -275,12 +283,12 @@ async function releaseWizard(p, options) {
   for (const file of uploads) release.downloads.find(download => download.filename === file.filename).url =
     `https://github.com/${config.repository}/releases/download/${encodeURIComponent(release.github.tag)}/${encodeURIComponent(file.filename)}`;
   validateRelease(release, content.devices, filename);
-  console.log(`\n--- Review ---\nRepository: ${config.repository}\nBranch: ${config.remote}/${config.branch}\nJSON: ${filename}\nPage: /releases/${release.slug}/\nGitHub tag: ${release.github.tag}\nUploads: ${uploads.length}\n`);
+  console.log(`\n--- Review ---\nRepository: ${config.repository}\nBranch: ${config.remote}/${config.branch}\nJSON: ${filename}\nPage: ${releasePageLink(content.site, release.slug)}\nGitHub tag: ${release.github.tag}\nUploads: ${uploads.length}\n`);
   console.log(JSON.stringify(release, null, 2));
   if (options.dryRun) { console.log('\nDry run complete. No files saved, uploads, commits, pushes or GitHub releases made.'); return; }
   if (!await p.yes('Upload files, commit/push the JSON and publish this GitHub Release', false)) { console.log('Cancelled.'); return; }
   const result = await publishRelease({ root, config, release, filename, uploads, mode: existing?.github ? 'edit' : 'new', log: console.log });
-  console.log(`\nRelease ready: ${result.releaseUrl}\nPage path: /releases/${release.slug}/\nA connected website host must build/deploy the pushed commit to update the site.`);
+  console.log(`\nRelease ready: ${result.releaseUrl}\nWebsite page: ${releasePageLink(content.site, release.slug)}\nThe pushed commit triggers website deployment when automatic hosting is configured.`);
 }
 
 async function addDevice(p, options) {

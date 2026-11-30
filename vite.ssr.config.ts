@@ -1,8 +1,10 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { normalizeBase } from './shared/site-paths.mjs';
 
 // This bundle only runs while building the static HTML, never on the host.
-export default defineConfig({
+export default defineConfig(({mode}) => ({
+  base: normalizeBase(loadEnv(mode, '.', 'SITE_').SITE_BASE_PATH),
   plugins: [react()],
   build: {
     ssr: 'src/prerender.tsx',
@@ -17,4 +19,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));
