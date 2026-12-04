@@ -42,6 +42,8 @@ async function fixture(t) {
   t.after(() => rm(directory, {recursive: true, force: true}));
   await cp(new URL('../scripts', import.meta.url), path.join(directory, 'scripts'), {recursive: true});
   await cp(new URL('../content', import.meta.url), path.join(directory, 'content'), {recursive: true});
+  // Tests use their own device so they do not depend on the site's real content.
+  await writeFile(path.join(directory, 'content/devices.json'), JSON.stringify([{id:'m30s',name:'Galaxy M30s',manufacturer:'Samsung',codename:'m30s'}]));
   const assets = path.join(directory, 'build files');
   await mkdir(assets);
   await writeFile(path.join(assets, 'boot image.img'), 'boot image test content');
@@ -102,4 +104,19 @@ test('edit dry-run preserves the published slug and existing download while upda
   assert.match(result.stdout, /"slug": "existing-rom"/);
   assert.match(result.stdout, /https:\/\/example.com\/rom.zip/);
   assert.deepEqual(JSON.parse(await readFile(filename,'utf8')), old);
+});
+
+test('new release with no devices offers to add one instead of crashing', async t => {
+  const {directory} = await fixture(t);
+  await writeFile(path.join(directory, 'content/devices.json'), '[]\n');
+  const run = input => spawnSync(process.execPath, [path.join(directory,'scripts/release.mjs'),'new','--dry-run'],
+    {cwd:directory,input,encoding:'utf8',timeout:15000});
+  const declined = run('n\n');
+  assert.equal(declined.status, 0, declined.stderr || declined.stdout);
+  assert.match(declined.stdout, /No devices yet/);
+  assert.match(declined.stdout, /add-device first/);
+  const added = run('y\nGalaxy Test\n\nSamsung\ntest\n');
+  assert.equal(added.status, 0, added.stderr || added.stdout);
+  assert.match(added.stdout, /"id": "galaxy-test"/);
+  assert.equal((await readFile(path.join(directory, 'content/devices.json'), 'utf8')).trim(), '[]');
 });

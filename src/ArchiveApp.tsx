@@ -66,10 +66,11 @@ function Home() {
     <Stack as="header" gap={3}>
       <Heading level={1} type="display-2">Releases</Heading>
       <Text color="secondary">Custom ROMs. Release notes. Downloads.</Text>
-      <Text color="secondary">Pick your device, then choose a release to see its downloads and install steps.</Text>
+      {devices.length > 0 && <Text color="secondary">Pick your device, then choose a release to see its downloads and install steps.</Text>}
     </Stack>
     {releases.length > 0 && releases.every(release => release.example) &&
       <Text color="secondary">Sample releases are shown below. Downloads will appear when a release is published.</Text>}
+    {devices.length === 0 && <Text color="secondary">No releases yet. Check back soon.</Text>}
     {devices.map(device => <DeviceSection key={device.id} device={device} />)}
   </Stack>;
 }

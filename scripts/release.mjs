@@ -230,7 +230,14 @@ async function collectExternal(p, downloads) {
 }
 
 async function releaseWizard(p, options) {
-  const content = loadContent(root);
+  let content = loadContent(root);
+  if (options.command === 'new' && !content.devices.length) {
+    console.log('\nNo devices yet. A release needs a device.');
+    if (!await p.yes('Add a device now', true)) { console.log('Cancelled. Run bash release.sh add-device first.'); return; }
+    await addDevice(p, options);
+    content = loadContent(root);
+    if (!content.devices.length) { console.log('No device was saved, so no release was created.'); return; }
+  }
   let existing, filename;
   if (options.command === 'edit') {
     const candidates = (await allReleaseFiles()).filter(item => !item.release.example && !item.release.draft);

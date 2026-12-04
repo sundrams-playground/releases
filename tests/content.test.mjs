@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { loadContent } from '../scripts/lib/content.mjs';
+import { loadContent, validateDevices } from '../scripts/lib/content.mjs';
 
 const sample = () => ({
   slug: 'm30s-test', device: 'm30s', title: 'Test release', date: '2026-11-30', status: 'stable',
@@ -80,4 +80,8 @@ test('requires real links for published releases but permits null links in examp
   assert.throws(() => loadContent(root), /downloads\[0\].url/);
   write('releases/release.json', { ...release, example: true, status: 'example', date: null });
   assert.equal(loadContent(root).releases[0].downloads[0].url, null);
+});
+
+test('an empty device list is valid so a new site can start with no devices', () => {
+  assert.deepEqual(validateDevices([]), []);
 });

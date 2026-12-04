@@ -43,7 +43,7 @@ function date(value, source, field) {
 }
 
 export function validateDevices(devices, source = 'content/devices.json') {
-  if (!Array.isArray(devices) || devices.length === 0) fail(source, 'devices', 'must be a non-empty array.');
+  if (!Array.isArray(devices)) fail(source, 'devices', 'must be an array (empty is fine until the first device is added).');
   const ids = new Set();
   devices.forEach((device, index) => {
     const field = `devices[${index}]`;
