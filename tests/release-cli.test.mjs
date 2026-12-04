@@ -94,7 +94,7 @@ test('edit dry-run preserves the published slug and existing download while upda
   const filename = path.join(directory, 'content/releases/existing.json');
   await writeFile(filename, JSON.stringify(old));
   await writeFile(path.join(directory, '.release-config.local.json'), JSON.stringify({repository:'xyz-sundram/roms',remote:'origin',branch:'main'}));
-  const input = ['1', 'Updated ROM', '', '', '', '2', '', '1', '.', '1', '.', '', 'n', 'n'].join('\n') + '\n';
+  const input = ['1', 'Updated ROM', '', '', '', '2', '', '1', '.', '1', '.', '', '', 'n', 'n'].join('\n') + '\n';
   const result = spawnSync(process.execPath, [path.join(directory,'scripts/release.mjs'),'edit','--dry-run'],
     {cwd:directory,input,encoding:'utf8',timeout:15000});
   assert.equal(result.status, 0, result.stderr || result.stdout);

@@ -39,11 +39,13 @@ Use a GitHub repository containing this website's source. The website JSON and G
 Install Node.js 22.13 or newer, Git, and [GitHub CLI](https://cli.github.com/). Then:
 
 ```bash
-gh auth login
-gh auth setup-git
 bash release.sh config
 bash release.sh check
 ```
+
+You do not need to run `gh auth login` yourself first. The tool checks whether GitHub CLI is already logged in and reuses that login; it only offers to log in when you are not logged in, and only offers `gh auth setup-git` when an HTTPS remote has no Git credential helper.
+
+`bash release.sh check` (alias `doctor`) is a read-only health check. It reports your Node version (22.13 or newer is needed; older versions only get a warning), Git, whether you are already logged in to GitHub, the configured repository, branch and remote, write access, whether your checkout matches GitHub, and any unfinished publications or saved drafts.
 
 Setup asks for `owner/repository`, the Git remote (usually `origin`), and the branch (usually `main`). It saves `.release-config.local.json`, which is ignored by Git. It never asks you to paste a token into a config file. `release.config.example.json` shows the config format.
 
@@ -85,9 +87,25 @@ bash release.sh edit --dry-run
 bash release.sh list
 bash release.sh resume your-release-slug
 bash release.sh add-device
+bash release.sh edit-device
+bash release.sh remove-device
+bash release.sh delete-release
+bash release.sh doctor
 ```
 
-Editing keeps the published device, slug and tag stable. Keep or replace text, add files or external links, and remove links from the page. Removing a link does not delete its GitHub asset. Existing assets are never silently overwritten; give a replacement build a new filename. A manually authored release without GitHub metadata can be attached to a new GitHub Release when edited. Sample pages are excluded from the edit menu.
+**Review before publishing.** After the questions, the review screen lets you publish, change any single answer (including downloads) and review again, save a draft, or cancel. Nothing is uploaded until you choose to publish.
+
+**Drafts.** If you type `:cancel` (or the terminal closes) part-way through, your text answers are saved to `.release-state/drafts/` and the next `new` or `edit` offers to continue them. Files are chosen again.
+
+**Less typing.** For a new release the wizard can reuse the Android version, type, installation steps, notes and known issues from your previous release for that device, and it remembers the last folder you picked files from. If `$VISUAL` or `$EDITOR` is set, lists such as the changelog can be written in your editor.
+
+**Files.** Hashing shows progress. Uploads show elapsed time (GitHub CLI reports no byte progress). The wizard warns, without blocking, about a file identical to one in an earlier release, a reused filename, or a ROM zip that is unusually small.
+
+**Devices.** `edit-device` changes the name, manufacturer or codename; the device ID is part of page URLs and release files, so it stays fixed. `remove-device` refuses while any release still uses the device.
+
+**Deleting.** `delete-release` removes the page (commit and push first), and only then, if you ask, deletes the GitHub release, tag and files. It can also remove a leftover GitHub release that has no page. It requires typing the slug or tag to confirm and refuses while a publication is unfinished.
+
+Editing keeps the published device, slug and tag stable. Keep or replace text, rename labels, add files or external links, and remove links from the page. Removing a link does not delete its GitHub asset. Existing assets are never silently overwritten; give a replacement build a new filename. A manually authored release without GitHub metadata can be attached to a new GitHub Release when edited. Sample pages are excluded from the edit menu.
 
 Interrupted publications keep a journal in ignored `.release-state/`. The error explains how to resume. Keep this folder until the release completes. Resuming continues the recorded tag and phases, including failed pushes, rather than creating a duplicate release. Do not change pending upload files; if the wizard reports a changed file or conflicting existing asset, resolve that issue before resuming. Later edits can reuse a completed journal. The `add-device` action saves a new device and can commit/push it for you.
 
