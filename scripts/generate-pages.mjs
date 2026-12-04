@@ -58,6 +58,11 @@ for (const page of pages) {
     .replace(rootElement, (_, opening, closing) => `${opening}${render(sitePath(page.route, base))}${closing}`);
   const metadata = [
     `<meta property="og:type" content="website" />`,
+    `<meta property="og:site_name" content="Releases · ROMs by ${escape(author)}" />`,
+    ...(site.url ? [`<meta property="og:url" content="${escape(new URL(page.route === '/404' ? '' : page.route.replace(/^\//, ''), site.url.replace(/\/?$/, '/')).href)}" />`] : []),
+    `<meta name="twitter:card" content="summary" />`,
+    `<meta name="twitter:title" content="${escape(page.title)}" />`,
+    `<meta name="twitter:description" content="${escape(page.description)}" />`,
     `<meta property="og:title" content="${escape(page.title)}" />`,
     `<meta property="og:description" content="${escape(page.description)}" />`,
     ...(page.noindex ? ['<meta name="robots" content="noindex, nofollow" />'] : []),
