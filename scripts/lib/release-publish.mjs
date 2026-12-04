@@ -27,7 +27,7 @@ export async function runCommand(program, args, { cwd, input } = {}) {
   });
 }
 
-function commands(root, dependencies) {
+export function createCaller(root, dependencies) {
   const runner = dependencies.run ?? runCommand;
   return async (program, args, options = {}) => {
     const result = await runner(program, args, { cwd: root, ...options });
@@ -46,6 +46,14 @@ function validateConfig(config) {
   if (typeof config.branch !== 'string' || !config.branch || config.branch.startsWith('-')) throw new Error('Configure a Git branch such as main.');
 }
 
+/** `gh release upload` reports no byte progress, so show elapsed time instead of a fake bar. */
+export async function withTicker(label, log, work, { every = 10_000 } = {}) {
+  const started = Date.now();
+  const timer = setInterval(() => log?.(`${label}… ${Math.round((Date.now() - started) / 1000)}s elapsed`), every);
+  timer.unref?.();
+  try { return await work(); } finally { clearInterval(timer); }
+}
+
 export function repositoryFromRemote(url) {
   const value = url.trim();
   let match = /^git@github\.com:([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(value);
@@ -55,7 +63,7 @@ export function repositoryFromRemote(url) {
 
 async function inspectRepository({ root, config, allowedFilename, expectedRemote, expectedHead }, dependencies = {}) {
   validateConfig(config);
-  const call = commands(root, dependencies);
+  const call = createCaller(root, dependencies);
   const top = (await call('git', ['rev-parse', '--show-toplevel'])).stdout.trim();
   if (path.resolve(top).toLowerCase() !== path.resolve(root).toLowerCase()) throw new Error('Run this tool from its website repository checkout.');
   await call('git', ['check-ref-format', '--branch', config.branch]);
@@ -213,7 +221,7 @@ function notesForState(state) {
 
 async function continueRelease(root, state, dependencies) {
   const log = dependencies.log ?? (() => {});
-  const call = commands(root, dependencies);
+  const call = createCaller(root, dependencies);
   const journal = journalFile(root, state.release.slug);
   const save = () => atomicWrite(journal, state);
   const absolute = await targetFile(root, state.filename);
@@ -272,7 +280,7 @@ async function continueRelease(root, state, dependencies) {
         await save();
         log(`Uploading ${upload.filename} (${upload.size})…`);
         await verifyFileUnchanged(current);
-        await call('gh', ['release', 'upload', state.tag, upload.path, '--repo', state.config.repository]);
+        await withTicker(`Still uploading ${upload.filename} (${upload.size})`, log, () => call('gh', ['release', 'upload', state.tag, upload.path, '--repo', state.config.repository]));
         github = await fetchRelease(call, state);
         asset = github.assets.find(item => item.name === upload.filename);
         if (!asset) {
@@ -375,7 +383,7 @@ export async function publishRelease({ root, config, release, filename, uploads 
     if (!Number.isSafeInteger(upload.sizeBytes) || upload.sizeBytes <= 0 || upload.sizeBytes >= 2 ** 31) throw new Error(`${upload.filename} must be non-empty and under GitHub's 2 GiB per-file limit.`);
     if (!/^[a-f\d]{32}$/i.test(upload.md5) || !/^[a-f\d]{64}$/i.test(upload.sha256)) throw new Error(`Compute MD5 and SHA-256 for ${upload.filename} before publishing.`);
   }
-  const call = commands(root, dependencies);
+  const call = createCaller(root, dependencies);
   await call('git', ['check-ref-format', `refs/tags/${tag}`]);
   const ready = await preflight({ root, config }, dependencies);
   const journal = journalFile(root, release.slug);
@@ -408,7 +416,7 @@ export async function resumeRelease({ root, slug, log }, dependencies = {}) {
   if (state.version !== 1 || state.release?.slug !== slug) throw new Error('Unsupported or mismatched saved release state.');
   // Reconcile a commit that succeeded just before the journal update was interrupted.
   if (state.commitStarted && !state.commit) {
-    const call = commands(root, dependencies);
+    const call = createCaller(root, dependencies);
     const head = (await call('git', ['rev-parse', 'HEAD'])).stdout.trim();
     if (head !== state.baseHead) {
       const parent = (await call('git', ['rev-parse', 'HEAD^'])).stdout.trim();

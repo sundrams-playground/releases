@@ -83,7 +83,7 @@ function regularFile(stat, filename) {
 }
 
 /** Hash each byte once with bounded memory, then ensure the file stayed unchanged. */
-export async function hashFile(filename) {
+export async function hashFile(filename, { onProgress } = {}) {
   const absolute = path.resolve(filename);
   const basename = path.basename(absolute);
   validateFilename(basename);
@@ -104,6 +104,7 @@ export async function hashFile(filename) {
       if (sizeBytes >= MAX_GITHUB_ASSET_BYTES) validateAssetSize(sizeBytes, basename);
       md5.update(chunk);
       sha256.update(chunk);
+      onProgress?.(sizeBytes, before.size);
     }
     const after = await handle.stat();
     if (sizeBytes !== before.size || !sameSnapshot(expected, snapshot(after))) {

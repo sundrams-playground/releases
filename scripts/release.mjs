@@ -9,11 +9,13 @@ import path from 'node:path';
 import { loadContent, validateDevices, validateRelease, validateUrl } from './lib/content.mjs';
 import { listFiles, parseSelection, hashFile, slugify } from './lib/release-files.mjs';
 import { preflight, publishRelease, resumeRelease } from './lib/release-publish.mjs';
+import { ensureGitHubAuth, interactiveLogin } from './lib/github-auth.mjs';
+import { runDoctor, formatDoctor } from './lib/doctor.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const configFile = '.release-config.local.json';
 const exec = promisify(execFile);
-const commands = new Set(['new', 'edit', 'list', 'add-device', 'config', 'check', 'resume']);
+const commands = new Set(['new', 'edit', 'list', 'add-device', 'config', 'check', 'doctor', 'resume']);
 const help = `ROM release wizard
 
   bash release.sh                         Open the menu
@@ -22,7 +24,7 @@ const help = `ROM release wizard
   bash release.sh list                    List local release pages
   bash release.sh add-device              Add a supported device
   bash release.sh config                  Configure the GitHub repository
-  bash release.sh check                   Check Git, GitHub login and repository
+  bash release.sh check                   Health check: Node, Git, GitHub login, repository, sync (alias: doctor)
   bash release.sh resume <slug>           Continue an interrupted publication
 
 Options:
@@ -30,7 +32,7 @@ Options:
   --dry-run                              Walk through without saving, uploading or committing
   --help                                 Show this help
 
-Requires Node.js >=22.13, Git and GitHub CLI (gh). Log in with gh auth login.
+Requires Node.js >=22.13, Git and GitHub CLI (gh). An existing gh login is reused; the tool only offers to log in when you are not logged in.
 Type :cancel at any question to exit. Run from your website's GitHub checkout.
 `;
 
@@ -47,7 +49,7 @@ export function parseArgs(args) {
     else if (options.command === 'resume' && !options.slug && !arg.startsWith('-')) options.slug = arg;
     else throw new Error(`Unknown argument: ${arg}. Run bash release.sh --help.`);
   }
-  if (options.dryRun && ['resume', 'check'].includes(options.command)) throw new Error('--dry-run is for new, edit, config and add-device.');
+  if (options.dryRun && ['resume', 'check', 'doctor'].includes(options.command)) throw new Error('--dry-run is for new, edit, config and add-device.');
   return options;
 }
 
@@ -119,7 +121,8 @@ function createPrompts() {
       if (item) items.push(item);
     }
   }
-  return { ask, required, yes, choose, paragraphs, close: () => rl.close() };
+  // Hand the terminal to another program (gh login, an editor) without both reading keystrokes.
+  return { ask, required, yes, choose, paragraphs, suspend: () => rl.pause(), resume: () => rl.resume(), close: () => rl.close() };
 }
 
 async function readJson(filename) { return JSON.parse((await readFile(path.join(root, filename), 'utf8')).replace(/^\uFEFF/, '')); }
@@ -174,6 +177,20 @@ async function getConfig(p, dryRun) {
     if (error.code !== 'ENOENT') throw new Error(`Could not read ${configFile}: ${error.message}`);
     return configure(p, dryRun);
   }
+}
+
+let authVerified = false;
+/** Reuse an existing GitHub login, then run the repository preflight. */
+async function githubReady(p, config) {
+  if (!authVerified) {
+    await ensureGitHubAuth({
+      root, remoteUrl: await tryGit(['remote', 'get-url', config.remote]),
+      confirm: label => p.yes(label, true),
+      login: async () => { p.suspend(); try { await interactiveLogin(); } finally { p.resume(); } },
+    });
+    authVerified = true;
+  }
+  return preflight({ root, config });
 }
 
 async function allReleaseFiles() {
@@ -247,7 +264,7 @@ async function releaseWizard(p, options) {
   }
   const config = await getConfig(p, options.dryRun);
   if (!options.dryRun) {
-    const info = await preflight({ root, config });
+    const info = await githubReady(p, config);
     console.log(`Repository: ${info.repository} (${info.private ? 'private; downloads require access' : 'public'})`);
   }
   const device = existing ? content.devices.find(item => item.id === existing.device) : content.devices[await p.choose('Device', content.devices.map(item => `${item.name} (${item.codename})`))];
@@ -311,7 +328,7 @@ async function addDevice(p, options) {
   if (!await p.yes('Save this device', false)) return;
   if (await p.yes('Also commit and push the device', true)) {
     const config = await getConfig(p, false);
-    await preflight({root, config});
+    await githubReady(p, config);
     await atomicJson('content/devices.json', updated);
     await git(['add', '--', 'content/devices.json']);
     await git(['commit', '--only', '-m', `Add device: ${name}`, '--', 'content/devices.json']);
@@ -337,16 +354,18 @@ export async function main(args = process.argv.slice(2)) {
     }
     // Menu selection happens after argument parsing; enforce the same guarantee
     // here so a menu opened with --dry-run can never resume a real publication.
-    if (options.dryRun && ['resume', 'check'].includes(options.command)) {
+    if (options.dryRun && ['resume', 'check', 'doctor'].includes(options.command)) {
       throw new Error('--dry-run is for new, edit, config and add-device.');
     }
     if (options.command === 'list') return await showReleases();
     if (options.command === 'config') return await configure(p, options.dryRun);
     if (options.command === 'add-device') return await addDevice(p, options);
-    if (options.command === 'check') {
-      const config = await getConfig(p, false);
-      const info = await preflight({root, config});
-      console.log(`Ready: ${info.repository}, ${config.remote}/${config.branch}, ${info.private ? 'private repository' : 'public repository'}.`);
+    if (options.command === 'check' || options.command === 'doctor') {
+      let config = null;
+      try { config = await readJson(configFile); } catch { /* Not configured yet. */ }
+      const results = await runDoctor({ root, config });
+      console.log(`\n${formatDoctor(results)}`);
+      if (results.some(item => item.status === 'fail')) process.exitCode = 1;
       return;
     }
     if (options.command === 'resume') {
