@@ -272,7 +272,7 @@ async function continueRelease(root, state, dependencies) {
         const proof = saved?.sha256 === upload.sha256 || asset.digest?.toLowerCase() === `sha256:${upload.sha256.toLowerCase()}`;
         if (!proof || !checkedAsset(asset, upload)) throw new Error(`GitHub already has an unverified or different asset named ${upload.filename}. Use a new filename; this tool never replaces assets.`);
       } else {
-        const current = await hashFile(upload.path);
+        const current = await hashFile(upload.path, { onProgress: dependencies.hashProgress?.(upload.filename) });
         if (current.md5 !== upload.md5 || current.sha256 !== upload.sha256 || current.sizeBytes !== upload.sizeBytes) throw new Error(`${upload.filename} changed after it was selected. Start a new release plan with the current file.`);
         state.uploadStarted = upload.filename;
         state.uploadBaseline ??= {};

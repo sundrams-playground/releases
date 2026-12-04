@@ -145,12 +145,22 @@ test('new release can reuse the previous release for the same device', async t =
   const directory = await cliFixture(t);
   await writeFile(path.join(directory, 'content/releases/old.json'), JSON.stringify({ slug: 'old', device: 'm30s', title: 'Old', date: '2026-11-01', status: 'beta',
     android: '15', changelog: ['x'], installation: ['Flash it'], notes: [], knownIssues: ['Camera'], downloads: [{ label: 'ROM', filename: 'a.zip', url: 'https://example.com/a.zip' }] }));
-  const input = ['1', 'y', 'New', '', '', '2026-12-01', '2', '', 'new',
-    '1', '.', '1', '.', 'n', 'n'].join('\n') + '\n';  // changelog empty entry '.', install keep, notes '.', ... 
-  const result = cli(directory, ['new', '--dry-run'], ['xyz/roms', 'origin', 'main'].join('\n') + '\n' + input);
+  // device 1, reuse yes, title, version, android (default 15), date, type (default Beta), summary, slug,
+  // changelog '.', install keep, notes '.', known issues keep, no local files, one external link, no more links.
+  const input = ['xyz/roms', 'origin', 'main', '1', 'y', 'New', '', '', '2026-12-01', '', '', 'new-build',
+    '.', '1', '.', '1', 'n', 'y', 'ROM', 'b.zip', 'https://example.com/b.zip', '', '', '', 'n'].join('\n') + '\n';
+  const result = cli(directory, ['new', '--dry-run'], input);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /Dry run complete/);
   assert.match(result.stdout, /Reuse settings from your previous Galaxy M30s release "Old"/);
-  assert.match(result.stdout, /Installation steps:\n {2}- Flash it/);
-  assert.match(result.stdout, /Known issues:\n {2}- Camera/);
+  assert.match(result.stdout, /Android version \(optional; - clears\) \[15\]/);
+  const json = JSON.parse(result.stdout.slice(result.stdout.indexOf('{\n  "slug"'), result.stdout.indexOf('\n\nDry run complete')));
+  assert.equal(json.android, '15');
+  assert.equal(json.status, 'beta');
+  assert.deepEqual(json.installation, ['Flash it']);
+  assert.deepEqual(json.knownIssues, ['Camera']);
+  assert.deepEqual(json.changelog, []);
+  assert.equal(json.slug, 'new-build');
 });
 
 test('edit-device keeps the ID fixed; remove-device refuses while releases use the device', async t => {
@@ -252,4 +262,27 @@ test('unpublish refuses unfinished publications, bad filenames and unsafe tags',
   await assert.rejects(unpublishRelease({ root: f.root, config, release: f.release, filename: '../outside.json' }, { run: f.run }), /directly under content\/releases/);
   await assert.rejects(deleteGitHubRelease({ root: f.root, config, tag: '--repo' }, { run: f.run }), /Invalid GitHub release tag/);
   assert.equal((await listGitHubReleases({ root: f.root, config }, { run: f.run }))[0].tagName, 'orphan');
+});
+
+import { unfinishedTags } from '../scripts/lib/release-manage.mjs';
+test('GitHub releases used by an unfinished publication are never offered for deletion', async t => {
+  const root = await tempRoot(t);
+  await mkdir(path.join(root, '.release-state'));
+  await writeFile(path.join(root, '.release-state/half.json'), JSON.stringify({ phase: 'uploads', tag: 'half-done', release: { slug: 'half' } }));
+  await writeFile(path.join(root, '.release-state/done.json'), JSON.stringify({ phase: 'complete', tag: 'finished' }));
+  assert.deepEqual([...await unfinishedTags(root)], ['half-done']);
+  assert.deepEqual([...await unfinishedTags(path.join(root, 'nowhere'))], []);
+});
+
+test('changing the slug on the review screen changes the file name', async t => {
+  const directory = await cliFixture(t);
+  const env = { ROM_RELEASE_SKIP_PREFLIGHT: '1' };
+  const input = ['1', 'Name', '', '16', '2026-12-01', '1', '', 'first-slug', '.', '.', '.', '.',
+    'n', 'y', 'ROM', 'a.zip', 'https://example.com/a.zip', '', '', '', 'n',
+    '2', '7', 'second-slug',   // Change something -> Page slug and GitHub tag
+    '4'].join('\n') + '\n';
+  const result = cli(directory, ['new'], input, env);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(result.stdout, /JSON: content\/releases\/first-slug.json/);
+  assert.match(result.stdout, /JSON: content\/releases\/second-slug.json/);
 });

@@ -1,4 +1,4 @@
-import { readFile, realpath, rm } from 'node:fs/promises';
+import { readdir, readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { createCaller, preflight } from './release-publish.mjs';
 
@@ -11,6 +11,21 @@ export async function unfinishedPublication(root, slug) {
     const state = JSON.parse(await readFile(path.join(root, '.release-state', `${slug}.json`), 'utf8'));
     return state.phase && state.phase !== 'complete';
   } catch { return false; }
+}
+
+/** Tags of publications that were started but not finished; their GitHub releases must not be deleted. */
+export async function unfinishedTags(root) {
+  const tags = new Set();
+  let names = [];
+  try { names = await readdir(path.join(root, '.release-state')); } catch { return tags; }
+  for (const name of names.filter(item => item.endsWith('.json'))) {
+    try {
+      const state = JSON.parse(await readFile(path.join(root, '.release-state', name), 'utf8'));
+      if (state.phase && state.phase !== 'complete') tags.add(state.tag ?? state.release?.github?.tag ?? state.release?.slug);
+    } catch { /* Ignore unreadable state. */ }
+  }
+  tags.delete(undefined);
+  return tags;
 }
 
 /** GitHub releases on the repository, newest first (what `gh release list` returns). */

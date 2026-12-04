@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, mkdir } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
@@ -14,7 +15,7 @@ import { preflight, publishRelease, resumeRelease } from './lib/release-publish.
 import { ensureGitHubAuth, interactiveLogin } from './lib/github-auth.mjs';
 import { runDoctor, formatDoctor } from './lib/doctor.mjs';
 import { guessLabel, fileWarnings } from './lib/file-hints.mjs';
-import { unpublishRelease, deleteGitHubRelease, listGitHubReleases, unfinishedPublication } from './lib/release-manage.mjs';
+import { unpublishRelease, deleteGitHubRelease, listGitHubReleases, unfinishedPublication, unfinishedTags } from './lib/release-manage.mjs';
 import { saveDraft, listDrafts, deleteDraft, newDraftKey, readPrefs, updatePrefs } from './lib/drafts.mjs';
 
 export { guessLabel };
@@ -411,13 +412,13 @@ async function releaseWizard(p, options) {
   }
 
   // Saved drafts (text answers from an interrupted session).
-  let draftKey = null, a = null, device = existing ? content.devices.find(item => item.id === existing.device) : null;
+  let draftKey = null, continuedDraft = false, publishing = false, a = null, device = existing ? content.devices.find(item => item.id === existing.device) : null;
   const drafts = options.dryRun ? [] : await listDrafts(root, existing ? 'edit' : 'new', existing?.slug);
   if (drafts.length) {
     const pick = await p.choose('Saved drafts found', ['Start fresh', ...drafts.map(item => `Continue: ${item.data.answers.title || 'Untitled'} (${item.data.deviceId}, saved ${item.data.savedAt.slice(0, 10)})`)]);
     if (pick > 0) {
       const chosen = drafts[pick - 1];
-      draftKey = chosen.key; a = { ...emptyAnswers(), ...chosen.data.answers };
+      draftKey = chosen.key; continuedDraft = true; a = { ...emptyAnswers(), ...chosen.data.answers };
       device = content.devices.find(item => item.id === chosen.data.deviceId) ?? device;
       if (!device) throw new Error(`The draft's device (${chosen.data.deviceId}) no longer exists. Add it again or start fresh.`);
     }
@@ -456,14 +457,13 @@ async function releaseWizard(p, options) {
     await manageDownloads(p, options, state, prefs, otherReleases);
     const build = () => {
       const release = assembleRelease(a, { existing, device, config, downloads: state.downloads, uploads: state.uploads });
-      validateRelease(release, content.devices, filename ?? `content/releases/${a.slug}.json`);
+      validateRelease(release, content.devices, fileFor());
+      if (!existing && existsSync(path.join(root, fileFor()))) throw new Error(`${fileFor()} already exists. Use a different slug.`);
       return release;
     };
-    if (!existing) {
-      filename ??= `content/releases/${a.slug}.json`;
-      try { await access(path.join(root, filename)); throw new Error(`${filename} already exists. Use a different slug.`); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-    }
-    const render = release => console.log(`\n--- Review ---\nRepository: ${config.repository}\nBranch: ${config.remote}/${config.branch}\nJSON: ${filename}\nPage: ${releasePageLink(content.site, release.slug)}\nGitHub tag: ${release.github.tag}\nUploads: ${state.uploads.length}\n\n${JSON.stringify(release, null, 2)}`);
+    // A new release's file name follows its slug, even if the slug is changed on the review screen.
+    const fileFor = () => existing ? filename : `content/releases/${a.slug}.json`;
+    const render = release => console.log(`\n--- Review ---\nRepository: ${config.repository}\nBranch: ${config.remote}/${config.branch}\nJSON: ${fileFor()}\nPage: ${releasePageLink(content.site, release.slug)}\nGitHub tag: ${release.github.tag}\nUploads: ${state.uploads.length}\n\n${JSON.stringify(release, null, 2)}`);
     if (options.dryRun) {
       render(build());
       console.log('\nDry run complete. No files saved, uploads, commits, pushes or GitHub releases made.');
@@ -471,9 +471,14 @@ async function releaseWizard(p, options) {
     }
     const reviewFields = [...fields, { key: 'downloads', label: 'Downloads (remove, rename, add files or links)', run: () => manageDownloads(p, options, state, prefs, otherReleases) }];
     const result = await reviewLoop(p, { build, render, fields: reviewFields.map(field => ({ ...field, run: async () => { await field.run(); state.slug = a.slug; } })), saveDraftNow });
-    if (result.action === 'cancel') { console.log('Cancelled. Nothing was saved or uploaded.'); await deleteDraft(root, draftKey); return; }
+    if (result.action === 'cancel') {
+      console.log('Cancelled. Nothing was saved or uploaded.');
+      if (!continuedDraft) await deleteDraft(root, draftKey); // a draft you chose to continue is kept
+      return;
+    }
     if (result.action === 'draft') return;
-    const published = await publishRelease({ root, config, release: result.release, filename, uploads: state.uploads, mode: existing?.github ? 'edit' : 'new', log: console.log });
+    publishing = true;
+    const published = await publishRelease({ root, config, release: result.release, filename: fileFor(), uploads: state.uploads, mode: existing?.github ? 'edit' : 'new', log: console.log }, { hashProgress });
     await deleteDraft(root, draftKey);
     const pageUrl = releasePageLink(content.site, result.release.slug);
     console.log(`\nRelease ready: ${published.releaseUrl}\nWebsite page: ${pageUrl}\nThe pushed commit triggers website deployment when automatic hosting is configured (the page can take a minute to appear).`);
@@ -481,7 +486,8 @@ async function releaseWizard(p, options) {
       if (!await openUrl(published.releaseUrl)) console.log(`Could not open a browser here. Open the link above.`);
     }
   } catch (error) {
-    if (error instanceof Cancelled && !options.dryRun && JSON.stringify(a) !== seed && a.title) await saveDraftNow();
+    // Keep typed answers after :cancel or any failure before publication starts (publication has its own resume journal).
+    if (!publishing && !options.dryRun && JSON.stringify(a) !== seed && a.title) await saveDraftNow().catch(() => {});
     throw error;
   }
 }
@@ -558,7 +564,9 @@ async function deleteReleaseFlow(p, options) {
     if (options.dryRun) { console.log('Dry run complete. Listing GitHub releases needs a network call, so nothing was done.'); return; }
     await githubReady(p, config);
     const known = new Set(rows.map(({release}) => release.github?.tag).filter(Boolean));
-    const remote = (await listGitHubReleases({ root, config })).filter(item => !known.has(item.tagName));
+    const inProgress = await unfinishedTags(root);
+    const remote = (await listGitHubReleases({ root, config })).filter(item => !known.has(item.tagName) && !inProgress.has(item.tagName));
+    if (inProgress.size) console.log(`Skipping ${[...inProgress].join(', ')}: an unfinished publication uses it (bash release.sh resume <slug>).`);
     if (!remote.length) { console.log('Every GitHub release has a page on the site. Nothing to clean up.'); return; }
     const chosen = remote[await p.choose('GitHub release to delete', remote.map(item => `${item.name || item.tagName} (${item.tagName})${item.isDraft ? ' [draft]' : ''}`))];
     console.log(`\nThis permanently deletes the GitHub release and tag ${chosen.tagName}, including its uploaded files.`);
@@ -617,7 +625,7 @@ export async function main(args = process.argv.slice(2)) {
       if (!validSlug(slug)) throw new Error('Invalid release slug.');
       console.log(`Resume the saved publication for ${slug}. Uploaded files may already exist; local JSON/commit/push/publication will continue from the saved phase.`);
       if (await p.yes('Continue this saved publication', false)) {
-        const result = await resumeRelease({root, slug, log: console.log});
+        const result = await resumeRelease({root, slug, log: console.log}, { hashProgress });
         console.log(`Release ready: ${result.releaseUrl}`);
       }
       return;
