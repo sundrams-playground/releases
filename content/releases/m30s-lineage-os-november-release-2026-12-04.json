@@ -1,0 +1,44 @@
+{
+  "slug": "m30s-lineage-os-november-release-2026-12-04",
+  "device": "m30s",
+  "title": "Lineage OS November release",
+  "date": "2026-12-04",
+  "status": "stable",
+  "example": false,
+  "draft": false,
+  "changelog": [
+    "initial build;",
+    "finishs;",
+    ";"
+  ],
+  "installation": [],
+  "notes": [
+    "enjoy"
+  ],
+  "knownIssues": [
+    "none"
+  ],
+  "downloads": [
+    {
+      "label": "ROM",
+      "filename": "lineage-24.0-20261122-UNOFFICIAL-m30s.zip",
+      "size": "1.07 GiB",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/m30s-lineage-os-november-release-2026-12-04/lineage-24.0-20261122-UNOFFICIAL-m30s.zip",
+      "md5": "f41cdef578494425c88f33399dbddbba",
+      "sha256": "12202fae009ceeed0d45c81ae95e6638a7d630b8afff508418f3e3f5022cd163"
+    },
+    {
+      "label": "Recovery",
+      "filename": "lineage-24.0-20261122-UNOFFICIAL-m30s-recovery.tar",
+      "size": "64.57 MiB",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/m30s-lineage-os-november-release-2026-12-04/lineage-24.0-20261122-UNOFFICIAL-m30s-recovery.tar",
+      "md5": "0a1a223f2893cca93141e8d08e30beae",
+      "sha256": "d591c040c1bb0c23aa2d1683491c3435843f1bd8f9070f935b8835049d391ea8"
+    }
+  ],
+  "github": {
+    "repository": "sundrams-playground/releases",
+    "tag": "m30s-lineage-os-november-release-2026-12-04"
+  },
+  "android": "17"
+}
