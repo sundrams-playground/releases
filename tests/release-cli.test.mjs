@@ -41,7 +41,9 @@ async function fixture(t) {
   const directory = await mkdtemp(path.join(tmpdir(), 'rom-release-cli-'));
   t.after(() => rm(directory, {recursive: true, force: true}));
   await cp(new URL('../scripts', import.meta.url), path.join(directory, 'scripts'), {recursive: true});
-  await cp(new URL('../content', import.meta.url), path.join(directory, 'content'), {recursive: true});
+  // Copy the site's content but none of its real releases, so tests do not change as releases are published.
+  await cp(new URL('../content', import.meta.url), path.join(directory, 'content'), {recursive: true,
+    filter: source => !/[\\/]content[\\/]releases[\\/][^\\/]+\.json$/.test(source)});
   // Tests use their own device so they do not depend on the site's real content.
   await writeFile(path.join(directory, 'content/devices.json'), JSON.stringify([{id:'m30s',name:'Galaxy M30s',manufacturer:'Samsung',codename:'m30s'}]));
   const assets = path.join(directory, 'build files');

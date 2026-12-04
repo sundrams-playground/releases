@@ -17,7 +17,9 @@ async function tempRoot(t) {
 async function cliFixture(t, devices = [{ id: 'm30s', name: 'Galaxy M30s', manufacturer: 'Samsung', codename: 'm30s' }]) {
   const directory = await tempRoot(t);
   await cp(new URL('../scripts', import.meta.url), path.join(directory, 'scripts'), { recursive: true });
-  await cp(new URL('../content', import.meta.url), path.join(directory, 'content'), { recursive: true });
+  // Copy the site's content but none of its real releases, so tests do not change as releases are published.
+  await cp(new URL('../content', import.meta.url), path.join(directory, 'content'), { recursive: true,
+    filter: source => !/[\\/]content[\\/]releases[\\/][^\\/]+\.json$/.test(source) });
   await writeFile(path.join(directory, 'content/devices.json'), JSON.stringify(devices));
   await writeFile(path.join(directory, '.release-config.local.json'), JSON.stringify({ repository: 'a/b', remote: 'origin', branch: 'main' }));
   return directory;
