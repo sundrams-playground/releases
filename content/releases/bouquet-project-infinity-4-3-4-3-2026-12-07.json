@@ -1,0 +1,49 @@
+{
+  "slug": "bouquet-project-infinity-4-3-4-3-2026-12-07",
+  "device": "bouquet",
+  "title": "Project Infinity 4.3",
+  "date": "2026-12-07",
+  "status": "stable",
+  "example": false,
+  "draft": false,
+  "changelog": [
+    "Fixed thermal configurations",
+    "Added miui cam",
+    "improved animations"
+  ],
+  "installation": [
+    "Download and flash provided recovery.",
+    "sideload or install via internel storage",
+    "format data and reboot",
+    "dirty flash allowed fromm 4.2 build"
+  ],
+  "notes": [],
+  "knownIssues": [
+    "screen glitches might still there, no glitches in my testing"
+  ],
+  "downloads": [
+    {
+      "label": "ROM",
+      "filename": "Project_Infinity-X-4.3-bouquet-07.12.2026-VANILLA-UNOFFICIAL.zip",
+      "size": "1.41 GiB",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/bouquet-project-infinity-4-3-4-3-2026-12-07/Project_Infinity-X-4.3-bouquet-07.12.2026-VANILLA-UNOFFICIAL.zip",
+      "md5": "574164179b3d8cad6e0c19b2ec82c5d1",
+      "sha256": "816fb07a0bbdff7e0fe0699acdbf0e781bb9f812d61e7b63344d0e247268bafe"
+    },
+    {
+      "label": "Recovery",
+      "filename": "recovery.img",
+      "size": "48.29 MiB",
+      "url": "https://github.com/sundrams-playground/releases/releases/download/bouquet-project-infinity-4-3-4-3-2026-12-07/recovery.img",
+      "md5": "d1edc0c4100e465bcddc6f8a6a9a4b0f",
+      "sha256": "227be9abdb754435f96ad31e552e794974bb88c14bb65232adf8ed4c87d4db88"
+    }
+  ],
+  "github": {
+    "repository": "sundrams-playground/releases",
+    "tag": "bouquet-project-infinity-4-3-4-3-2026-12-07"
+  },
+  "version": "4.3",
+  "android": "17",
+  "summary": "Vanilla variant"
+}
