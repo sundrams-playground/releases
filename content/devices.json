@@ -4,5 +4,11 @@
     "name": "Galaxy M30s",
     "manufacturer": "Samsung",
     "codename": "m30s"
+  },
+  {
+    "id": "bouquet",
+    "name": "Redmi Note 6 Pro/5 Pro",
+    "manufacturer": "xiaomi",
+    "codename": "bouquet"
   }
 ]
